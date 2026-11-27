@@ -1,12 +1,11 @@
 /**
- * Entry point for GOBBLE BREAK: Great Thanksgiving Escape.
- * Mounts the responsive 16:10 (1280x800) Canvas, binds keyboard & mouse input,
- * and drives the fixed-timestep simulation loop.
+ * Entry point for GOBBLE BREAK v2: Great Thanksgiving Escape.
+ * Mounts the 16:10 (1280x800) storybook canvas and drives the fixed-timestep loop.
  */
 
-import { FIXED_DT, GAME_HEIGHT, GAME_WIDTH } from './constants.js';
-import { GobbleBreakEngine } from './engine.js';
-import { InputController } from './input.js';
+import { InputController } from './input/controls.js';
+import { FIXED_DT, GAME_HEIGHT, GAME_WIDTH } from './sim/constants.js';
+import { GobbleBreakEngine } from './sim/game-engine.js';
 
 export function resizeCanvasToViewport(canvas) {
   const vw = window.innerWidth;
