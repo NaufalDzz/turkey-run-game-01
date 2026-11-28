@@ -1,64 +1,45 @@
 /**
- * Unified keyboard and mouse input controller with canvas coordinate projection.
+ * Unified keyboard + mouse input controller mapped cleanly to 1280x800 canvas space.
  */
 
 import { GAME_HEIGHT, GAME_WIDTH } from '../sim/constants.js';
 
 export class InputController {
   constructor(canvas) {
-    this.canvas = canvas;
-    this.keysDown = new Set();
-    this.keysPressed = new Set();
-    this.mouseX = GAME_WIDTH * 0.65;
-    this.mouseY = GAME_HEIGHT * 0.5;
-    this.mouseDownLeft = false;
-    this.mousePressedLeft = false;
-    this.mousePressedRight = false;
-    this.clickQueue = [];
-    this.hoveredButtonId = null;
+    this.canvas = canvas; this.held = new Set(); this.pressed = new Set(); this.clicks = [];
+    this.mouseX = GAME_WIDTH * 0.5; this.mouseY = GAME_HEIGHT * 0.5;
+    this.mousePressedLeft = false; this.mousePressedRight = false; this.hoveredButtonId = null;
 
-    window.addEventListener('keydown', (e) => this.handleKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keysDown.delete(e.code));
-    window.addEventListener('blur', () => this.resetAll());
-    canvas.addEventListener('mousemove', (e) => { const p = this.toCanvasCoords(e.clientX, e.clientY); this.mouseX = p.x; this.mouseY = p.y; });
-    canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
-    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDownLeft = false; });
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (!this.held.has(e.code)) this.pressed.add(e.code);
+      this.held.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.held.delete(e.code));
+    window.addEventListener('blur', () => { this.held.clear(); this.pressed.clear(); });
+
+    const pt = (e) => { const r = canvas.getBoundingClientRect(); return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * GAME_WIDTH, y: ((e.clientY - r.top) / Math.max(1, r.height)) * GAME_HEIGHT }; };
+    canvas.addEventListener('mousemove', (e) => { const p = pt(e); this.mouseX = p.x; this.mouseY = p.y; });
+    canvas.addEventListener('mousedown', (e) => {
+      canvas.focus(); const p = pt(e); this.mouseX = p.x; this.mouseY = p.y;
+      if (e.button === 0) { this.mousePressedLeft = true; this.clicks.push({ x: p.x, y: p.y, button: 0 }); }
+      else if (e.button === 2) this.mousePressedRight = true;
+    });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  toCanvasCoords(cx, cy) {
-    const r = this.canvas.getBoundingClientRect();
-    return { x: (cx - r.left) * (r.width > 0 ? GAME_WIDTH / r.width : 1), y: (cy - r.top) * (r.height > 0 ? GAME_HEIGHT / r.height : 1) };
-  }
-
-  handleKeyDown(e) {
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-    if (!this.keysDown.has(e.code)) this.keysPressed.add(e.code);
-    this.keysDown.add(e.code);
-  }
-
-  handleMouseDown(e) {
-    const p = this.toCanvasCoords(e.clientX, e.clientY);
-    this.mouseX = p.x; this.mouseY = p.y;
-    this.canvas.focus({ preventScroll: true });
-    if (e.button === 0) { this.mouseDownLeft = true; this.mousePressedLeft = true; this.clickQueue.push({ x: p.x, y: p.y, button: 0 }); }
-    else if (e.button === 2) { this.mousePressedRight = true; this.clickQueue.push({ x: p.x, y: p.y, button: 2 }); }
-  }
-
-  resetAll() { this.keysDown.clear(); this.keysPressed.clear(); this.mouseDownLeft = this.mousePressedLeft = this.mousePressedRight = false; }
-  isDown(c) { return this.keysDown.has(c); }
-  wasPressed(c) { return this.keysPressed.has(c); }
-  get moveAxis() { return (this.isDown('ArrowRight') || this.isDown('KeyD') ? 1 : 0) - (this.isDown('ArrowLeft') || this.isDown('KeyA') ? 1 : 0); }
-  get jumpHeld() { return this.isDown('Space') || this.isDown('ArrowUp') || this.isDown('KeyW'); }
-  get jumpPressed() { return this.wasPressed('Space') || this.wasPressed('ArrowUp') || this.wasPressed('KeyW'); }
-  get dashPressed() { return this.wasPressed('ShiftLeft') || this.wasPressed('ShiftRight') || this.mousePressedRight; }
-  get hideHeld() { return this.isDown('KeyE') || this.isDown('ArrowDown') || this.isDown('KeyS'); }
-  get cluckPressed() { return this.wasPressed('KeyQ'); }
-  get restartPressed() { return this.wasPressed('KeyR'); }
-  get pausePressed() { return this.wasPressed('Escape') || this.wasPressed('KeyP'); }
-  get mutePressed() { return this.wasPressed('KeyM'); }
-  get confirmPressed() { return this.wasPressed('Enter') || this.wasPressed('Space'); }
-
-  consumeClicks() { const c = this.clickQueue.slice(); this.clickQueue.length = 0; return c; }
-  endFrame() { this.keysPressed.clear(); this.mousePressedLeft = false; this.mousePressedRight = false; }
+  wasPressed(c) { return this.pressed.has(c); }
+  consumeClicks() { const out = this.clicks.slice(); this.clicks.length = 0; return out; }
+  get moveAxis() { return (this.held.has('KeyD') || this.held.has('ArrowRight') ? 1 : 0) - (this.held.has('KeyA') || this.held.has('ArrowLeft') ? 1 : 0); }
+  get jumpPressed() { return this.pressed.has('Space') || this.pressed.has('KeyW') || this.pressed.has('ArrowUp'); }
+  get jumpHeld() { return this.held.has('Space') || this.held.has('KeyW') || this.held.has('ArrowUp'); }
+  get dropHeld() { return this.held.has('KeyS') || this.held.has('ArrowDown'); }
+  get dashPressed() { return this.pressed.has('ShiftLeft') || this.pressed.has('ShiftRight') || this.mousePressedRight; }
+  get hideHeld() { return this.held.has('KeyE') || this.held.has('KeyS') || this.held.has('ArrowDown'); }
+  get cluckPressed() { return this.pressed.has('KeyQ') || this.mousePressedLeft; }
+  get confirmPressed() { return this.pressed.has('Space') || this.pressed.has('Enter'); }
+  get pausePressed() { return this.pressed.has('Escape') || this.pressed.has('KeyP'); }
+  get restartPressed() { return this.pressed.has('KeyR'); }
+  get mutePressed() { return this.pressed.has('KeyM'); }
+  endFrame() { this.pressed.clear(); this.mousePressedLeft = false; this.mousePressedRight = false; }
 }

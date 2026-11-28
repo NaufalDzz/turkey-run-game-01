@@ -1,11 +1,12 @@
 /**
- * Entry point for GOBBLE BREAK v2: Great Thanksgiving Escape.
- * Mounts the 16:10 (1280x800) storybook canvas and drives the fixed-timestep loop.
+ * Entry point for GOBBLE BREAK III: Great Thanksgiving Escape.
+ * Mounts the 16:10 (1280x800) 2.5D storybook canvas, parses optional URL
+ * seed/autostart/stage flags, and runs the fixed-timestep simulation loop.
  */
 
 import { InputController } from './input/controls.js';
 import { FIXED_DT, GAME_HEIGHT, GAME_WIDTH } from './sim/constants.js';
-import { GobbleBreakEngine } from './sim/game-engine.js';
+import { GobbleBreakLoop } from './sim/escape-loop.js';
 
 export function resizeCanvasToViewport(canvas) {
   const vw = window.innerWidth;
@@ -32,15 +33,22 @@ export function startGobbleBreak() {
   resizeCanvasToViewport(canvas);
   window.addEventListener('resize', () => resizeCanvasToViewport(canvas));
 
+  const params = new URLSearchParams(window.location.search);
+  const bootOpts = {
+    seed: params.get('seed') || undefined,
+    stage: params.get('stage') || undefined,
+    autostart: params.get('autostart') === '1',
+  };
+
   const input = new InputController(canvas);
-  const engine = new GobbleBreakEngine(input);
+  const engine = new GobbleBreakLoop(input, bootOpts);
 
   let accumulator = 0;
-  let lastTimestamp = performance.now();
+  let lastTs = performance.now();
 
   function tickFrame(now) {
-    const rawDt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
-    lastTimestamp = now;
+    const rawDt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+    lastTs = now;
 
     accumulator += rawDt;
     while (accumulator >= FIXED_DT) {

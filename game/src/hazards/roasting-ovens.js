@@ -1,42 +1,53 @@
 /**
- * Roaring Thanksgiving Ovens, Stoves, Braziers & Ember Pits:
- * cyclic telegraphing, hearth heat waves, oven-vault bonuses, and firebox collision.
+ * Cast-iron 425°F Roasting Ovens, potbelly stoves & cellar braziers:
+ * manages cyclical heat surges, flame plume hitboxes, and clean oven-vault awards.
  */
 
-export function updateRoastingOvens(ovens, elapsed, turkey, callbacks) {
-  for (const oven of ovens) {
-    const phase = ((elapsed + oven.cycleOffset) % oven.period) / oven.period;
-    const wasActive = oven.heatActive;
-    oven.telegraphing = phase >= 0.42 && phase < 0.62;
-    oven.heatActive = phase >= 0.62 && phase < 0.93;
-    oven.doorOpen = phase >= 0.42 && phase < 0.96 ? 1 : 0.38;
-    oven.flameIntensity = oven.heatActive ? 1.0 : oven.telegraphing ? 0.58 : 0.28;
+import { GROUND_Y } from '../sim/constants.js';
 
-    if (oven.heatActive && !wasActive) {
-      callbacks.onOvenBlast?.(oven.x + oven.w * 0.5, oven.y + 44);
+export function updateRoastingOvens(ovens, elapsed, turkey, coolScale, hooks) {
+  for (const o of ovens) {
+    const cycle = (o.cycle || 3.4) / Math.max(0.6, coolScale || 1);
+    const phase = ((elapsed + o.phase) % cycle) / cycle;
+    const prevBlast = o.blasting;
+
+    if (phase < 0.45) {
+      o.blasting = false;
+      o.warning = false;
+      o.flameIntensity = 0.32 + Math.sin(elapsed * 8 + o.phase) * 0.08;
+    } else if (phase < 0.65) {
+      o.blasting = false;
+      o.warning = true;
+      o.flameIntensity = 0.62;
+    } else {
+      o.blasting = true;
+      o.warning = false;
+      o.flameIntensity = 1.0;
     }
 
-    const ovenCenter = oven.x + oven.w * 0.5;
-    if (
-      !oven.vaultAwarded &&
-      !turkey.onGround &&
-      Math.abs(turkey.x - ovenCenter) < oven.w * 0.52 &&
-      turkey.y < oven.y + 20
-    ) {
-      oven.vaultAwarded = true;
-      callbacks.onOvenVaulted?.(ovenCenter, oven.y - 26);
+    if (o.blasting && !prevBlast) {
+      hooks.onOvenBlast?.(o.x + o.w * 0.5, GROUND_Y - o.h);
+    }
+
+    // Detect clean vault directly above an oven!
+    const center = o.x + o.w * 0.5;
+    if (!o.vaulted && !turkey.onGround && Math.abs(turkey.x - center) < o.w * 0.55 && turkey.y < GROUND_Y - o.h + 12) {
+      o.vaulted = true;
+      hooks.onOvenVaulted?.(center, GROUND_Y - o.h - 24);
     }
   }
 }
 
 export function checkOvenCollision(ovens, turkey) {
-  const tBox = turkey.hitbox;
-  for (const oven of ovens) {
-    const flameTop = oven.heatActive ? oven.y + 10 : oven.y + 36;
-    const overlapX = tBox.x + tBox.w > oven.x + 18 && tBox.x < oven.x + oven.w - 18;
-    const overlapY = tBox.y + tBox.h > flameTop && tBox.y < oven.y + oven.h;
-    if (overlapX && overlapY) {
-      return { source: 'oven', knockDir: turkey.x < oven.x + oven.w * 0.5 ? -1 : 1 };
+  const hb = turkey.hitbox;
+  for (const o of ovens) {
+    if (!o.blasting) continue;
+    const fx = o.x + 16;
+    const fw = o.w - 32;
+    const fy = GROUND_Y - o.h - 32;
+    const fh = o.h + 26;
+    if (hb.x < fx + fw && hb.x + hb.w > fx && hb.y < fy + fh && hb.y + hb.h > fy) {
+      return { source: 'oven', knockDir: turkey.x >= o.x + o.w * 0.5 ? 1 : -1 };
     }
   }
   return null;

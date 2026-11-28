@@ -1,56 +1,85 @@
 /**
- * Core configuration, warm autumn palette, physics tuning,
- * and 4 escalating Thanksgiving escape stages (800m run).
+ * Core configuration, 2.5D diorama tier heights, autumn storybook palette,
+ * physics constants, and comic dialogue bank for GOBBLE BREAK III.
  */
 
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 800;
-export const GROUND_Y = 656;
+export const GROUND_Y = 640;
+export const MID_TIER_Y = 486;
+export const HIGH_TIER_Y = 336;
 export const FIXED_DT = 1 / 60;
-export const TOTAL_ESCAPE_METERS = 800;
+export const TOTAL_ESCAPE_METERS = 1200;
+
+export const PLAYFIELD = Object.freeze({
+  leftRailEnd: 230,
+  rightRailStart: 1050,
+  topBarHeight: 58,
+  bottomConsoleY: 702,
+});
 
 export const PHYSICS = Object.freeze({
-  gravity: 1900, flutterGravity: 400, flutterMaxFall: 150,
-  runAccel: 2720, airAccel: 1820, maxRunSpeed: 392,
-  dashSpeed: 790, dashDuration: 0.25, dashCooldown: 2.0,
-  jumpVelocity: -745, coyoteTime: 0.14, jumpBufferTime: 0.15,
-  groundFriction: 0.82, gravyFriction: 0.96,
-  cluckCooldown: 2.9, invulnDuration: 1.55, maxLives: 3,
+  gravity: 1920,
+  flutterGravity: 390,
+  flutterMaxFall: 145,
+  runAccel: 2800,
+  airAccel: 1880,
+  maxRunSpeed: 405,
+  dashSpeed: 820,
+  dashDuration: 0.25,
+  dashCooldown: 1.9,
+  jumpVelocity: -765,
+  coyoteTime: 0.14,
+  jumpBufferTime: 0.15,
+  groundFriction: 0.82,
+  gravyFriction: 0.96,
+  cluckCooldown: 2.7,
+  invulnDuration: 1.55,
+  maxLives: 3,
 });
 
 export const PALETTE = Object.freeze({
-  ink: '#26140b', parchment: '#faf0d7', gold: '#f6bd42', goldBright: '#fef0a8',
-  hudBorder: '#c98229',
+  walnut: '#1a110b',
+  walnutMid: '#2a1a11',
+  walnutLight: '#3d2517',
+  parchment: '#f6ebd4',
+  parchmentDim: '#e8d7b5',
+  ink: '#21130b',
+  inkSoft: '#4f3524',
+  brass: '#d99b38',
+  gold: '#f5be41',
+  goldBright: '#fef0a8',
+  ember: '#ef4444',
+  crimson: '#b91c1c',
+  emerald: '#15803d',
+  emeraldBright: '#4ade80',
+  amber: '#d97706',
 });
-
-export const STAGES = Object.freeze([
-  { id: 0, index: 1, code: 'pumpkin-yard', name: 'PUMPKIN YARD', shortName: 'PUMPKIN YARD', subtitle: 'Golden Maples · Hay Bale Cover', startMeter: 0, endMeter: 200, lengthPx: 2140, farmerBaseSpeed: 202, farmerChaseSpeed: 286, farmerVisionRange: 350, knifeInterval: 3.1, accentColor: '#d97706', goalLabel: 'BARN GATE' },
-  { id: 1, index: 2, code: 'harvest-barn', name: 'HARVEST BARN', shortName: 'HARVEST BARN', subtitle: 'Timber Rafters · Cider Barrels', startMeter: 200, endMeter: 400, lengthPx: 2080, farmerBaseSpeed: 224, farmerChaseSpeed: 308, farmerVisionRange: 375, knifeInterval: 2.5, accentColor: '#b45309', goalLabel: 'CELLAR DOOR' },
-  { id: 2, index: 3, code: 'smoke-cellar', name: 'SMOKE CELLAR', shortName: 'SMOKE CELLAR', subtitle: 'Lantern Cones · Brine Braziers', startMeter: 400, endMeter: 600, lengthPx: 2100, farmerBaseSpeed: 240, farmerChaseSpeed: 326, farmerVisionRange: 400, knifeInterval: 2.1, accentColor: '#9a3412', goalLabel: 'KITCHEN STAIRS' },
-  { id: 3, index: 4, code: 'farmhouse-kitchen', name: 'FARMHOUSE KITCHEN', shortName: 'KITCHEN', subtitle: '425°F Ovens · Carving Knives', startMeter: 600, endMeter: 800, lengthPx: 2200, farmerBaseSpeed: 254, farmerChaseSpeed: 344, farmerVisionRange: 425, knifeInterval: 1.75, accentColor: '#b91c1c', goalLabel: 'FREEDOM WINDOW' },
-]);
 
 export const DIALOGUE_LINES = Object.freeze({
   spotted: [
     { speaker: 'FARMER JED', role: 'farmer', line: 'GET BACK IN THAT ROASTER!' },
     { speaker: 'FARMER JED', role: 'farmer', line: 'GRAVY IS ALREADY SIMMERIN\'!' },
-    { speaker: 'FARMER JED', role: 'farmer', line: 'HERE TURKEY, TURKEY, TURKEY!' },
+    { speaker: 'CHEF MARTHA', role: 'martha', line: 'OVEN\'S AT 425 — CATCH THAT BIRD!' },
   ],
   suspicious: [
-    { speaker: 'FARMER JED', role: 'farmer', line: 'WHOA... DID THAT HAY BALE JUST CLUCK?' },
-    { speaker: 'FARMER JED', role: 'farmer', line: 'I HEAR FEATHERS RUSTLIN\' OVER THERE!' },
+    { speaker: 'FARMER JED', role: 'farmer', line: 'WHOA... DID THAT HAY BALE CLUCK?' },
+    { speaker: 'FARMER JED', role: 'farmer', line: 'BUSTER, SNIFF BEHIND THEM BARRELS!' },
   ],
-  cluck: [
-    { speaker: 'BARNABY', role: 'turkey', line: 'NOT ON THE MENU, JED!' },
-    { speaker: 'BARNABY', role: 'turkey', line: 'TRY PUMPKIN PIE THIS YEAR!' },
+  gambit: [
+    { speaker: 'CHEF MARTHA', role: 'martha', line: 'DINNER BELL RANG — SEAL THE PORCH!' },
+    { speaker: 'FARMER JED', role: 'farmer', line: 'NOWHERE LEFT TO RUN, BARNABY!' },
+  ],
+  rescue: [
+    { speaker: 'COOP MATE PIP', role: 'turkey', line: 'FREEDOM! I\'LL DISTRACT MARTHA!' },
   ],
   hit: [
-    { speaker: 'BARNABY', role: 'turkey', line: 'MY TAIL FEATHERS!!' },
-    { speaker: 'FARMER JED', role: 'farmer', line: 'ALMOST GOTCHA, BARNABY!' },
+    { speaker: 'BARNABY', role: 'turkey', line: 'WATCH THE TAIL FEATHERS!!' },
+    { speaker: 'FARMER JED', role: 'farmer', line: 'ALMOST STUFFED YA THAT TIME!' },
   ],
 });
 
 export function formatClockTime(sec) {
-  const w = Math.max(0, Math.floor(sec));
-  return `${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}`;
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }

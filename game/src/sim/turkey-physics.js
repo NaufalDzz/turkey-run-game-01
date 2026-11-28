@@ -1,132 +1,93 @@
 /**
- * Barnaby the Turkey physics & action controller:
- * running, coyote jump, wing-flutter glide, feather dash, stealth cover & aimed clucks.
+ * 3-tier Turkey Player controller (Floor / Counter / Overhead Rafters).
  */
 
-import { GROUND_Y, PHYSICS } from './constants.js';
-import { findNearbyHidingSpot } from './stealth-cover.js';
+import { GROUND_Y, HIGH_TIER_Y, PHYSICS } from './constants.js';
+import { findNearestHidingSpot } from './stealth-cover.js';
 
 export class TurkeyPlayer {
-  constructor(startX = 180) { this.reset(startX); }
+  constructor(startX = 240, build = null) { this.build = build; this.reset(startX, build); }
 
-  reset(startX = 180) {
-    this.x = startX; this.y = GROUND_Y; this.vx = 0; this.vy = 0; this.w = 56; this.h = 58;
-    this.facing = 1; this.onGround = true; this.coyoteTimer = 0; this.jumpBufferTimer = 0;
-    this.fluttering = false; this.flutterStamina = 1.0;
-    this.dashTimer = 0; this.dashCooldown = 0; this.cluckCooldown = 0; this.invulnTimer = 0;
-    this.hidden = false; this.hidingSpot = null; this.nearbyCover = null; this.onGravy = false;
-    this.runCycle = 0; this.wingPhase = 0; this.squashX = 1; this.squashY = 1;
-    this.blinkTimer = 2.1; this.blinking = false; this.gobbleTimer = 0;
+  reset(startX = 240, build = this.build) {
+    Object.assign(this, {
+      build: build || this.build, x: startX, y: GROUND_Y, vx: 0, vy: 0, facing: 1, width: 48, height: 54, onGround: true,
+      coyoteTimer: 0, jumpBuffer: 0, fluttering: false, flutterStamina: 1, dashTimer: 0, dashCooldown: 0,
+      speedBoostTimer: 0, stealthShieldTimer: 0, cluckCooldown: 0, invulnTimer: 0, hidden: false, hidingSpot: null,
+      runCycle: 0, wingPhase: 0, squashX: 1, squashY: 1, scentNodes: [], scentEmitClock: 0,
+    });
   }
 
-  get centerX() { return this.x; }
-  get centerY() { return this.y - this.h * 0.5; }
-  get hitbox() { return { x: this.x - this.w * 0.38, y: this.y - this.h * 0.88, w: this.w * 0.76, h: this.h * 0.84 }; }
+  get centerY() { return this.y - 28; }
+  get hitbox() { return { x: this.x - 18, y: this.y - 44, w: 36, h: 42 }; }
 
-  update(dt, input, stage, cameraX, mods, cb) {
-    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
-    if (this.cluckCooldown > 0) this.cluckCooldown = Math.max(0, this.cluckCooldown - dt);
-    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-    if (this.gobbleTimer > 0) this.gobbleTimer = Math.max(0, this.gobbleTimer - dt);
+  applyGambitBoost(effect) {
+    if (effect === 'rafter-boost') { this.vy = -840; this.onGround = false; this.flutterStamina = 1; this.invulnTimer = Math.max(this.invulnTimer, 0.7); this.squashX = 0.8; this.squashY = 1.24; }
+    else if (effect === 'grease-rush') { this.speedBoostTimer = 3.2; this.dashTimer = 0.28; this.vx = this.facing * PHYSICS.dashSpeed * 1.1; }
+    else if (effect === 'scent-clear') { this.stealthShieldTimer = 4.0; this.scentNodes = []; }
+  }
 
-    this.blinkTimer -= dt;
-    if (this.blinkTimer <= 0) { this.blinking = !this.blinking; this.blinkTimer = this.blinking ? 0.11 : 2.3 + Math.sin(this.x * 0.03) * 0.8; }
-    this.squashX += (1 - this.squashX) * Math.min(1, dt * 14);
-    this.squashY += (1 - this.squashY) * Math.min(1, dt * 14);
+  applyHit(dir, invScale = 1) {
+    if (this.invulnTimer > 0 || this.dashTimer > 0) return false;
+    this.invulnTimer = PHYSICS.invulnDuration * invScale; this.hidden = false; this.hidingSpot = null;
+    this.vx = dir * 330; this.vy = -410; this.onGround = false; this.squashX = 1.26; this.squashY = 0.76;
+    return true;
+  }
 
-    const cover = findNearbyHidingSpot(this, stage.hidingSpots);
-    this.nearbyCover = cover;
-    if (input.hideHeld && cover && this.dashTimer <= 0) {
-      if (!this.hidden) { this.hidden = true; this.hidingSpot = cover; this.vx *= 0.2; this.squashX = 1.24; this.squashY = 0.76; cb.onHideChange?.(true); }
-      this.x += (cover.x + cover.w * 0.5 - this.x) * Math.min(1, dt * 12);
-      this.y = GROUND_Y; this.vy = 0; this.onGround = true; this.fluttering = false;
-      this.flutterStamina = Math.min(1, this.flutterStamina + dt * 1.5);
-      this.tryCluck(input, cameraX, mods, cb);
-      return;
-    } else if (this.hidden) {
-      this.hidden = false; this.hidingSpot = null; this.squashX = 0.86; this.squashY = 1.16; cb.onHideChange?.(false);
+  update(dt, input, stage, cameraX, mods, hooks) {
+    this.dashCooldown = Math.max(0, this.dashCooldown - dt); this.cluckCooldown = Math.max(0, this.cluckCooldown - dt);
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt); this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
+    this.stealthShieldTimer = Math.max(0, this.stealthShieldTimer - dt);
+    this.squashX += (1 - this.squashX) * Math.min(1, dt * 13); this.squashY += (1 - this.squashY) * Math.min(1, dt * 13);
+    for (const n of this.scentNodes) n.age += dt;
+    this.scentNodes = this.scentNodes.filter((n) => n.age < 5.2 * (mods.scentScale || 1));
+
+    const near = findNearestHidingSpot(this, stage.hidingSpots, mods.coverRangeScale || 1);
+    const hide = input.hideHeld && this.onGround && this.dashTimer <= 0 && Boolean(near);
+    if (hide && !this.hidden) { this.hidden = true; this.hidingSpot = near; this.x = near.x + near.w * 0.5; this.vx = 0; hooks.onHideChange?.(true); }
+    else if (!hide && this.hidden) { this.hidden = false; this.hidingSpot = null; hooks.onHideChange?.(false); }
+
+    if (input.cluckPressed && this.cluckCooldown <= 0) {
+      this.cluckCooldown = PHYSICS.cluckCooldown * (mods.decoyCdScale || 1);
+      const tx = Math.max(80, Math.min(stage.lengthPx - 80, input.mousePressedLeft ? cameraX + input.mouseX : this.x + this.facing * 265));
+      hooks.onCluckDecoy?.(tx, input.mousePressedLeft ? Math.max(280, Math.min(GROUND_Y - 12, input.mouseY)) : GROUND_Y - 22, this.x, this.centerY);
     }
+    if (this.hidden) { this.wingPhase += dt * 3; return; }
 
-    this.tryCluck(input, cameraX, mods, cb);
-
+    const dir = input.moveAxis; if (dir !== 0) this.facing = dir;
     if (input.dashPressed && this.dashCooldown <= 0 && this.dashTimer <= 0) {
-      this.facing = (input.moveAxis !== 0 ? input.moveAxis : this.facing) >= 0 ? 1 : -1;
-      this.dashTimer = PHYSICS.dashDuration; this.dashCooldown = PHYSICS.dashCooldown * mods.dashCooldownScale;
-      this.vx = this.facing * PHYSICS.dashSpeed * mods.dashSpeedScale; this.vy = Math.min(this.vy, -82);
-      this.squashX = 1.38; this.squashY = 0.72; cb.onDash?.(this.x, this.centerY, this.facing);
+      this.dashTimer = PHYSICS.dashDuration; this.dashCooldown = PHYSICS.dashCooldown * (mods.dashCdScale || 1);
+      this.vx = (dir || this.facing) * PHYSICS.dashSpeed * (mods.dashSpeedScale || 1);
+      this.vy = Math.min(this.vy, -45); this.squashX = 1.3; this.squashY = 0.74; hooks.onDash?.(this.x, this.centerY, dir || this.facing);
     }
-
-    if (input.jumpPressed) this.jumpBufferTimer = PHYSICS.jumpBufferTime;
-    else if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    this.jumpBuffer = input.jumpPressed ? PHYSICS.jumpBufferTime : Math.max(0, this.jumpBuffer - dt);
     if (this.onGround) { this.coyoteTimer = PHYSICS.coyoteTime; this.flutterStamina = Math.min(1, this.flutterStamina + dt * 2.2); }
-    else if (this.coyoteTimer > 0) this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    else this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
 
-    this.onGravy = this.onGround && stage.gravySlicks.some((g) => this.x >= g.x - 10 && this.x <= g.x + g.w + 10);
-
-    if (this.dashTimer > 0) {
-      this.dashTimer = Math.max(0, this.dashTimer - dt);
-      this.vx = this.facing * PHYSICS.dashSpeed * mods.dashSpeedScale * (0.76 + 0.24 * (this.dashTimer / PHYSICS.dashDuration));
-      this.vy *= 0.85;
-    } else {
-      const axis = input.moveAxis;
-      const accel = this.onGround ? (this.onGravy ? PHYSICS.runAccel * 0.48 : PHYSICS.runAccel) : PHYSICS.airAccel;
-      if (axis !== 0) { this.vx += axis * accel * dt; this.facing = axis > 0 ? 1 : -1; }
-      else if (this.onGround) { this.vx *= Math.pow(this.onGravy ? PHYSICS.gravyFriction : PHYSICS.groundFriction, dt * 60); if (Math.abs(this.vx) < 8) this.vx = 0; }
-      else this.vx *= Math.pow(0.96, dt * 60);
-      const cap = this.onGravy ? PHYSICS.maxRunSpeed * 1.18 : PHYSICS.maxRunSpeed;
-      this.vx = Math.max(-cap, Math.min(cap, this.vx));
+    if (this.jumpBuffer > 0 && this.coyoteTimer > 0) {
+      this.vy = PHYSICS.jumpVelocity * (mods.jumpScale || 1); this.onGround = false; this.coyoteTimer = 0; this.jumpBuffer = 0;
+      this.squashX = 0.78; this.squashY = 1.24; hooks.onJump?.(this.x, this.y);
     }
+    const onGravy = this.onGround && stage.gravySlicks.some((g) => this.x >= g.x && this.x <= g.x + g.w && Math.abs(this.y - GROUND_Y) < 12);
+    const maxSpd = PHYSICS.maxRunSpeed * (mods.speedScale || 1) * (this.speedBoostTimer > 0 ? 1.34 : 1) * (onGravy && mods.gravyBoost ? 1.25 : 1);
 
-    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
-      this.vy = PHYSICS.jumpVelocity * mods.jumpScale; this.onGround = false; this.coyoteTimer = 0; this.jumpBufferTimer = 0;
-      this.squashX = 0.78; this.squashY = 1.28; cb.onJump?.(this.x, this.y);
-    }
+    if (this.dashTimer > 0) this.dashTimer = Math.max(0, this.dashTimer - dt);
+    else if (dir !== 0) { this.vx += dir * (this.onGround ? PHYSICS.runAccel : PHYSICS.airAccel) * dt; if (Math.abs(this.vx) > maxSpd) this.vx = Math.sign(this.vx) * maxSpd; }
+    else { this.vx *= Math.pow(this.onGround ? (onGravy ? PHYSICS.gravyFriction : PHYSICS.groundFriction) : 0.94, dt * 60); if (Math.abs(this.vx) < 8) this.vx = 0; }
 
-    this.fluttering = false;
-    if (!this.onGround && this.dashTimer <= 0 && input.jumpHeld && this.vy > 0 && this.flutterStamina > 0.04) {
-      this.fluttering = true; this.flutterStamina = Math.max(0, this.flutterStamina - dt * 0.72 * mods.flutterDrainScale);
-      this.vy = Math.min(PHYSICS.flutterMaxFall, this.vy + PHYSICS.flutterGravity * dt);
-      this.wingPhase += dt * 28; cb.onFlutter?.(this.x, this.centerY);
-    } else if (this.dashTimer <= 0) this.vy += PHYSICS.gravity * dt;
+    this.fluttering = !this.onGround && this.vy > 0 && input.jumpHeld && this.flutterStamina > 0.04;
+    if (this.fluttering) { this.flutterStamina = Math.max(0, this.flutterStamina - dt / (1.05 * (mods.flutterScale || 1))); this.vy = Math.min(PHYSICS.flutterMaxFall, this.vy + PHYSICS.flutterGravity * dt); this.wingPhase += dt * 28; hooks.onFlutter?.(this.x, this.centerY); }
+    else { this.vy += PHYSICS.gravity * dt; this.wingPhase += dt * (this.onGround ? 8 : 14); }
 
-    const prevY = this.y;
-    this.x = Math.max(46, Math.min(stage.lengthPx - 44, this.x + this.vx * dt));
-    this.y += this.vy * dt;
+    const prevY = this.y; this.x = Math.max(46, Math.min(stage.lengthPx - 46, this.x + this.vx * dt)); this.y += this.vy * dt; this.onGround = false;
+    if (this.vy >= 0 && !input.dropHeld) for (const p of stage.platforms) if (this.x + 16 >= p.x && this.x - 16 <= p.x + p.w && prevY <= p.y + 12 && this.y >= p.y) { this.y = p.y; this.vy = 0; this.onGround = true; break; }
+    if (this.y >= GROUND_Y) { this.y = GROUND_Y; this.vy = 0; this.onGround = true; }
 
-    let landed = false;
-    if (this.vy >= 0) {
-      for (const p of stage.platforms) {
-        if (this.x + 18 >= p.x && this.x - 18 <= p.x + p.w && prevY <= p.y + 8 && this.y >= p.y) {
-          this.y = p.y; this.vy = 0; landed = true; break;
-        }
+    if (this.onGround && Math.abs(this.vx) > 25) {
+      this.runCycle += dt * (Math.abs(this.vx) / 26);
+      if (Math.abs(this.y - GROUND_Y) < 12 && this.stealthShieldTimer <= 0 && (this.scentEmitClock += dt) >= 0.24) {
+        this.scentEmitClock = 0; this.scentNodes.push({ x: this.x, y: GROUND_Y - 8, age: 0 }); if (this.scentNodes.length > 14) this.scentNodes.shift();
       }
     }
-    if (!landed && this.y >= GROUND_Y) {
-      if (!this.onGround && this.vy > 260) { this.squashX = 1.26; this.squashY = 0.76; }
-      this.y = GROUND_Y; this.vy = 0; landed = true;
-    }
-    this.onGround = landed;
-
-    if (this.onGround && Math.abs(this.vx) > 20) { this.runCycle += dt * Math.abs(this.vx) * 0.048; this.wingPhase += dt * 10; }
-    else if (!this.fluttering) this.wingPhase += dt * 4.5;
-  }
-
-  tryCluck(input, camX, mods, cb) {
-    if (this.cluckCooldown > 0) return;
-    if (input.cluckPressed || input.mousePressedLeft) {
-      const tx = input.mousePressedLeft ? camX + input.mouseX : this.x + this.facing * 235;
-      const clamped = Math.max(this.x - 380, Math.min(this.x + 430, tx));
-      this.facing = clamped >= this.x ? 1 : -1;
-      this.cluckCooldown = PHYSICS.cluckCooldown * mods.decoyCooldownScale;
-      this.gobbleTimer = 0.55; this.squashX = 1.18; this.squashY = 0.86;
-      cb.onCluckDecoy?.(clamped, GROUND_Y - 26, this.x, this.centerY);
-    }
-  }
-
-  applyHit(dir, invScale = 1.0) {
-    if (this.invulnTimer > 0 || this.dashTimer > 0) return false;
-    this.invulnTimer = PHYSICS.invulnDuration * invScale;
-    this.vx = dir * 310; this.vy = -420; this.onGround = false; this.hidden = false; this.hidingSpot = null;
-    this.squashX = 1.35; this.squashY = 0.68; return true;
+    if (this.y <= HIGH_TIER_Y + 28) hooks.onRafterTick?.(dt);
   }
 }

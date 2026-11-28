@@ -1,85 +1,92 @@
 /**
- * Illustrated Storybook Title Screen for GOBBLE BREAK v2:
- * hand-crafted autumn woodcut crest with maple leaf & wheat flourishes,
- * 4-stage selector, PLAY ESCAPE CTA, unobstructed live chase panorama & unified footer.
+ * Illustrated Woodcut & Parchment Title Screen for GOBBLE BREAK III.
  */
 
-import { drawOval, drawPill, drawText, fontSpec, getSurfaceTextures, linGrad } from '../art/surface-textures.js';
-import { ESCAPE_FEATS } from '../meta/feats-records.js';
-import { GAME_HEIGHT, GAME_WIDTH, PALETTE, STAGES } from '../sim/constants.js';
-
-function drawAutumnFlourish(ctx, x, y, dir) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
-  ctx.strokeStyle = '#f6bd42'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(0, 12); ctx.quadraticCurveTo(22, -6, 48, -22); ctx.stroke();
-  for (let i = 0; i < 4; i++) drawOval(ctx, 14 + i * 9, -2 - i * 5, 6, 2.8, '#fde047', null, -0.8);
-  for (const [lx, ly, rx, ry, rot, col] of [[8, 6, 15, 9, -0.4, '#b91c1c'], [22, 16, 13, 8, 0.3, '#ea580c'], [-4, -8, 12, 7, -0.9, '#f59e0b']]) {
-    drawOval(ctx, lx, ly, rx, ry, col, '#24140c', rot, 1.6);
-  }
-  ctx.restore();
-}
+import { circ, lgrad, rr, SANS, SERIF, txt } from '../art/canvas-helpers.js';
+import { TURKEY_BUILDS } from '../meta/turkey-builds.js';
+import { GAME_WIDTH, PALETTE } from '../sim/constants.js';
+import { CAMPAIGN_STAGES } from '../stages/campaign-stages.js';
 
 export function renderTitleScreen(ctx, state, buttons, hoveredId) {
   buttons.clear();
-  const tex = getSurfaceTextures(ctx);
-  ctx.save();
+  const { selectedStage, selectedBuildId, records, seed, muted } = state;
+  const cx = GAME_WIDTH * 0.5;
 
-  ctx.fillStyle = linGrad(ctx, 0, 0, 0, GAME_HEIGHT, [[0, 'rgba(24,11,5,0.78)'], [0.42, 'rgba(24,11,5,0.28)'], [0.62, 'rgba(24,11,5,0.06)'], [0.84, 'rgba(24,11,5,0.24)'], [1, 'rgba(18,8,3,0.92)']]);
-  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.fillStyle = lgrad(ctx, 0, 0, 0, 500, [[0, 'rgba(20,10,5,0.78)'], [0.75, 'rgba(20,10,5,0.34)'], [1, 'rgba(20,10,5,0)']]);
+  ctx.fillRect(0, 0, GAME_WIDTH, 500);
 
-  // Scrolled crimson ribbon tails behind crest
-  ctx.fillStyle = '#8c1914'; ctx.strokeStyle = '#24140c'; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.moveTo(192, 60); ctx.lineTo(148, 72); ctx.lineTo(166, 98); ctx.lineTo(148, 124); ctx.lineTo(192, 134); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(1088, 60); ctx.lineTo(1132, 72); ctx.lineTo(1114, 98); ctx.lineTo(1132, 124); ctx.lineTo(1088, 134); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Crest & ribbons
+  ctx.fillStyle = '#7f1d1d';
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(cx + s * 430, 32); ctx.lineTo(cx + s * 388, 32); ctx.lineTo(cx + s * 388, 122); ctx.lineTo(cx + s * 430, 122); ctx.lineTo(cx + s * 410, 77); ctx.closePath(); ctx.fill();
+  }
+  rr(ctx, cx - 394, 20, 788, 118, 16, '#24130a', PALETTE.gold, 4);
+  rr(ctx, cx - 128, 8, 256, 24, 12, PALETTE.gold);
+  txt(ctx, 'EDITION III · NOT ON THE MENU', cx, 24, 11.5, '#241108', 'center');
 
-  drawPill(ctx, 194, 20, 892, 146, 22, linGrad(ctx, 200, 20, 200, 166, [[0, '#5a230f'], [0.55, '#381609'], [1, '#200c05']]), '#f6bd42', 4.5);
-  drawPill(ctx, 206, 31, 868, 124, 15, null, 'rgba(246,189,66,0.44)', 1.8);
-  drawAutumnFlourish(ctx, 246, 86, 1); drawAutumnFlourish(ctx, 1034, 86, -1);
+  ctx.font = `900 56px ${SERIF}`; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#140904'; ctx.strokeText('GOBBLE BREAK', cx, 92);
+  ctx.fillStyle = lgrad(ctx, 0, 44, 0, 96, [[0, '#fef9c3'], [0.55, '#f5be41'], [1, '#d97706']]); ctx.fillText('GOBBLE BREAK', cx, 92);
+  rr(ctx, cx - 290, 104, 580, 24, 12, '#991b1b', '#fde68a', 1.4);
+  txt(ctx, 'THE GREAT THANKSGIVING ESCAPE · 3-TIER STEALTH, CHASE & GAMBITS', cx, 120, 12, '#fffbeb', 'center');
 
-  drawPill(ctx, 514, 10, 252, 26, 10, '#f6bd42', '#24140c', 2.4);
-  drawText(ctx, 'EDITION II · NOT ON THE MENU', 640, 28, fontSpec(11.5), '#221006', 'center');
-
-  ctx.textAlign = 'center'; ctx.font = fontSpec(72, true); ctx.lineWidth = 9; ctx.strokeStyle = '#160803';
-  ctx.strokeText('GOBBLE BREAK', 640, 102);
-  ctx.fillStyle = linGrad(ctx, 0, 42, 0, 108, [[0, '#fff7c2'], [0.52, '#f6bd42'], [1, '#d95b14']]);
-  ctx.fillText('GOBBLE BREAK', 640, 102);
-
-  drawPill(ctx, 344, 118, 592, 32, 11, '#a61c17', '#fde68a', 2.4);
-  drawText(ctx, 'GREAT THANKSGIVING ESCAPE · 4 STAGES · STEALTH & CHASE', 640, 139, fontSpec(15), '#fffbeb', 'center');
-
-  const cw = 268; const sx = (GAME_WIDTH - (cw * 4 + 48)) * 0.5;
-  STAGES.forEach((st, i) => {
-    const cx = sx + i * (cw + 16); const sel = state.selectedStage === i; const id = `title-stage-${i}`;
-    buttons.register(id, cx, 184, cw, 106, `selectStage:${i}`);
-    drawPill(ctx, cx, 184, cw, 106, 13, sel ? tex.parchment : 'rgba(34,17,9,0.92)', sel || hoveredId === id ? '#f6bd42' : '#8d481b', sel ? 4 : 2.2);
-    drawPill(ctx, cx + 12, 196, 74, 22, 6, st.accentColor);
-    drawText(ctx, `STAGE ${st.index}`, cx + 49, 211, fontSpec(11.5), '#fffbeb', 'center');
-    drawText(ctx, `${st.startMeter}–${st.endMeter}m`, cx + cw - 12, 211, fontSpec(12, false, 800), sel ? '#78350f' : '#fde68a', 'right');
-    drawText(ctx, st.name, cx + 12, 246, fontSpec(18.5, true), sel ? PALETTE.ink : '#fffbeb');
-    drawText(ctx, st.subtitle, cx + 12, 271, fontSpec(12.5, false, 700), sel ? '#5c3118' : '#e6cfa8');
+  // 6-Stage Campaign Route Strip
+  const stX0 = (GAME_WIDTH - (6 * 192 + 50)) * 0.5;
+  CAMPAIGN_STAGES.forEach((s, i) => {
+    const x = stX0 + i * 202, y = 152, sel = selectedStage === i, hov = hoveredId === `stage-${i}`;
+    buttons.register(`stage-${i}`, x, y, 192, 72, `selectStage:${i}`);
+    rr(ctx, x, y, 192, 72, 9, sel ? '#f6ebd4' : hov ? '#382012' : 'rgba(28,16,10,0.92)', sel ? PALETTE.gold : s.accentColor, sel ? 3 : 1.8);
+    rr(ctx, x + 8, y + 8, 56, 17, 5, s.accentColor);
+    txt(ctx, `STAGE ${s.index}`, x + 36, y + 20, 9.5, '#fffbeb', 'center');
+    txt(ctx, `${s.startMeter}–${s.endMeter}m`, x + 184, y + 20, 9.5, sel ? '#78512a' : '#d6c19e', 'right', SANS, 'bold');
+    txt(ctx, s.shortName, x + 10, y + 44, 13, sel ? '#211108' : '#fef3c7', 'left', SERIF);
+    txt(ctx, s.subtitle, x + 10, y + 61, 10, sel ? '#5c3c24' : '#d6c19e', 'left', SANS, 'bold');
   });
 
-  buttons.drawButton(ctx, 'title-play', 420, 310, 440, 60, 'PLAY ESCAPE  (SPACE / CLICK)', 'primary', hoveredId, 'startGame');
-  buttons.drawButton(ctx, 'title-mute', 878, 317, 144, 46, state.muted ? 'AUDIO: OFF' : 'AUDIO: ON', 'secondary', hoveredId, 'toggleMute');
-
-  const rec = state.records ?? { bestScore: 0, escapes: 0, unlockedFeats: [] };
-  drawPill(ctx, 84, 642, 1112, 140, 15, 'rgba(24,12,6,0.95)', '#c98229', 2.8);
-  drawText(ctx, `BEST ESCAPE: ${rec.bestScore > 0 ? rec.bestScore.toLocaleString('en-US') : 'NEW RUN'}`, 108, 670, fontSpec(14), '#fde68a');
-  drawText(ctx, `ESCAPES: ${rec.escapes}`, 328, 670, fontSpec(14), '#4ade80');
-  drawText(ctx, `FEATS: ${rec.unlockedFeats.length}/${ESCAPE_FEATS.length}`, 456, 670, fontSpec(14), '#fbbf24');
-
-  ESCAPE_FEATS.forEach((f, i) => {
-    const ok = rec.unlockedFeats.includes(f.id); const fx = 556 + i * 103;
-    drawPill(ctx, fx, 653, 97, 24, 6, ok ? '#166534' : '#331b0e', ok ? '#4ade80' : '#78350f', 1.6);
-    drawText(ctx, `${ok ? '★' : '☆'} ${f.label.split(' ')[0]}`, fx + 48.5, 669, fontSpec(9.5), ok ? '#fef08a' : '#c8a675', 'center');
+  // 3 Playable Turkey Builds
+  const bX0 = (GAME_WIDTH - (3 * 286 + 32)) * 0.5;
+  TURKEY_BUILDS.forEach((b, i) => {
+    const x = bX0 + i * 302, y = 238, sel = selectedBuildId === b.id, hov = hoveredId === `build-${b.id}`;
+    buttons.register(`build-${b.id}`, x, y, 286, 78, `selectBuild:${b.id}`);
+    rr(ctx, x, y, 286, 78, 10, sel ? '#f6ebd4' : hov ? '#361f12' : 'rgba(26,15,10,0.92)', sel ? PALETTE.gold : b.accent, sel ? 3 : 1.8);
+    circ(ctx, x + 34, y + 39, 22, b.colorBody, PALETTE.gold, 2);
+    circ(ctx, x + 38, y + 32, 9, b.colorHead);
+    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(x + 45, y + 30); ctx.lineTo(x + 54, y + 33); ctx.lineTo(x + 45, y + 36); ctx.closePath(); ctx.fill();
+    txt(ctx, sel ? '★ SELECTED BUILD' : 'TURKEY BUILD', x + 66, y + 21, 10, b.accent);
+    txt(ctx, `${b.name} · ${b.title}`, x + 66, y + 43, 15, sel ? '#211108' : '#fffbeb', 'left', SERIF);
+    txt(ctx, b.tagline, x + 66, y + 63, 11, sel ? '#5c3c24' : '#d6c19e', 'left', SANS, 'bold');
   });
 
-  ctx.fillStyle = 'rgba(201,130,41,0.38)'; ctx.fillRect(104, 686, 1072, 1.5);
-  [['WASD / ARROWS', 'Run & Dodge'], ['SPACE / W', 'Jump & Flutter Glide'], ['SHIFT / R-CLICK', 'Feather Dash Burst'], ['E / S / DOWN', 'Hide in Cover'], ['Q / L-CLICK', 'Aimed Cluck Decoy']].forEach(([k, d], i) => {
-    const x = 106 + i * 216;
-    drawPill(ctx, x, 698, 202, 68, 9, '#3a1f10', '#8f471a', 2);
-    drawText(ctx, k, x + 101, 722, fontSpec(13.5), '#fef08a', 'center');
-    drawText(ctx, d, x + 101, 748, fontSpec(12.5, false, 700), '#f5e6cc', 'center');
+  // PLAY ESCAPE + AUDIO
+  const playX = cx - 220, playY = 332;
+  buttons.register('title-play', playX, playY, 350, 58, 'startGame');
+  rr(ctx, playX, playY, 350, 58, 12, lgrad(ctx, 0, playY, 0, playY + 58, [[0, hoveredId === 'title-play' ? '#fef08a' : '#fcd34d'], [1, '#d97706']]), '#1a0c05', 3.5);
+  txt(ctx, 'PLAY ESCAPE  (SPACE)', playX + 175, playY + 37, 22, '#1c0e06', 'center', SERIF);
+
+  buttons.register('title-mute', playX + 364, playY + 5, 118, 48, 'toggleMute');
+  rr(ctx, playX + 364, playY + 5, 118, 48, 10, hoveredId === 'title-mute' ? '#472512' : 'rgba(26,15,10,0.92)', PALETTE.brass, 2);
+  txt(ctx, muted ? 'AUDIO: OFF' : 'AUDIO: ON', playX + 423, playY + 34, 13, '#fffbeb', 'center');
+
+  // Bottom Scope & Records Bar (strictly separated left/right — ZERO text collision!)
+  rr(ctx, 40, 680, GAME_WIDTH - 80, 108, 12, 'rgba(22,12,7,0.95)', PALETTE.brass, 2.4);
+  txt(ctx, `BEST: ${records.bestScore.toLocaleString()}`, 60, 705, 12.5, '#f5be41');
+  txt(ctx, `ESCAPES: ${records.totalEscapes}`, 215, 705, 12.5, '#4ade80');
+  txt(ctx, `FEATS: ${records.unlockedFeats.length}/16`, 335, 705, 12.5, '#fef3c7');
+  txt(ctx, `SEED #${seed}`, 455, 705, 12.5, '#fbbf24');
+  txt(ctx, 'WASD MOVE · SPACE FLUTTER · SHIFT DASH · E HIDE · Q/CLICK DECOY · 1/2 GAMBIT', GAME_WIDTH - 60, 705, 11.5, '#e7d5b4', 'right', SANS, 'bold');
+
+  const pX0 = (GAME_WIDTH - (6 * 186 + 50)) * 0.5;
+  [
+    ['6', 'ESCALATING STAGES', 'Coop Yard → Kitchen', '#d97706'],
+    ['3', 'PURSUIT HUNTERS', 'Jed · Martha · Buster', '#b91c1c'],
+    ['3', 'TURKEY BUILDS', 'Barnaby · Pip · Goliath', '#0284c7'],
+    ['18', 'BARN REFITS', '3 Synergy Sets', '#15803d'],
+    ['6', 'DINNER GAMBITS', 'Live [1]/[2] Choices', '#9333ea'],
+    ['16', 'ESCAPE FEATS', 'S-Ledger & Seeds', '#ca8a04'],
+  ].forEach(([num, lbl, sub, col], i) => {
+    const px = pX0 + i * 196;
+    rr(ctx, px, 718, 186, 58, 8, '#2d190f', col, 1.6);
+    txt(ctx, num, px + 10, 755, 24, col, 'left', SERIF);
+    txt(ctx, lbl, px + 44, 742, 10.5, '#fffbeb');
+    txt(ctx, sub, px + 44, 761, 10, '#d6c19e', 'left', SANS, 'bold');
   });
-  ctx.restore();
 }
